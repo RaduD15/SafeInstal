@@ -25,6 +25,9 @@ export default function InterventieCard({ interventie, onToggle, onDelete }) {
           <span className={`badge badge-${interventie.prioritate}`}>
             {ETICHETE_PRIORITATE[interventie.prioritate]}
           </span>
+          {interventie.categorie_nume && (
+            <span className={styles.categorie}>{interventie.categorie_nume}</span>
+          )}
           <span>{interventie.rezolvata ? "Rezolvată" : "În lucru"}</span>
           <span className={styles.code}>INT-{String(interventie.id).padStart(3, "0")}</span>
         </div>

@@ -15,7 +15,8 @@
 
 /* Câmpuri pline, fără chenar, ca în formularele Apple */
 .form input,
-.form select {
+.form select,
+.form textarea {
   width: 100%;
   padding: 13px 16px;
   border: 1px solid transparent;
@@ -29,12 +30,14 @@
   transition: background-color 0.2s, border-color 0.2s, box-shadow 0.25s var(--ease);
 }
 
-.form input::placeholder {
+.form input::placeholder,
+.form textarea::placeholder {
   color: var(--subtle);
 }
 
 .form input:focus,
-.form select:focus {
+.form select:focus,
+.form textarea:focus {
   outline: none;
   background-color: var(--card);
   border-color: var(--accent);
@@ -54,6 +57,30 @@
 .form input[aria-invalid="true"] {
   border-color: var(--danger);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 15%, transparent);
+}
+
+.form textarea {
+  resize: vertical;
+  min-height: 88px;
+  line-height: 1.45;
+}
+
+/* Etapa 10: rândul cu bifa „Rezolvată”, pe o singură linie */
+.form .checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
+.form .checkbox input {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .form :global(.error) {

@@ -4,6 +4,7 @@ import InterventieForm from "../components/InterventieForm.jsx";
 import {
   createInterventie,
   deleteInterventie,
+  fetchCategorii,
   fetchInterventii,
   updateInterventie,
 } from "../api.js";
@@ -11,6 +12,7 @@ import styles from "./InterventiiPage.module.css";
 
 export default function InterventiiPage() {
   const [interventii, setInterventii] = useState([]);
+  const [categorii, setCategorii] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -20,8 +22,15 @@ export default function InterventiiPage() {
 
     async function load() {
       try {
-        const data = await fetchInterventii();
-        if (!ignore) setInterventii(data);
+        // cele două cereri pleacă în paralel
+        const [dateInterventii, dateCategorii] = await Promise.all([
+          fetchInterventii(),
+          fetchCategorii(),
+        ]);
+        if (!ignore) {
+          setInterventii(dateInterventii);
+          setCategorii(dateCategorii);
+        }
       } catch (err) {
         if (!ignore) setError(err.message);
       } finally {
@@ -38,7 +47,7 @@ export default function InterventiiPage() {
   // Întâi serverul, apoi state-ul: pe ecran ajunge doar ce s-a salvat
   async function handleAdd(interventie) {
     const creata = await createInterventie(interventie); // serverul întoarce elementul cu id
-    setInterventii((prev) => [...prev, creata]);
+    setInterventii((prev) => [creata, ...prev]); // cele mai noi primele, ca la server
   }
 
   async function handleToggle(id) {
@@ -135,7 +144,7 @@ export default function InterventiiPage() {
           <div className="panel-head">
             <h2>Intervenție nouă</h2>
           </div>
-          <InterventieForm onAdd={handleAdd} />
+          <InterventieForm categorii={categorii} onSubmit={handleAdd} />
         </section>
 
         <section className={`panel ${styles.listPanel}`}>

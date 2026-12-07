@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { fetchInterventie } from "../api.js";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import InterventieForm from "../components/InterventieForm.jsx";
+import { deleteInterventie, fetchCategorii, fetchInterventie, updateInterventie } from "../api.js";
 import { ETICHETE_PRIORITATE } from "../constants.js";
 import styles from "./InterventieDetaliuPage.module.css";
 
@@ -17,18 +18,22 @@ function Inapoi() {
 
 export default function InterventieDetaliuPage() {
   const { id } = useParams(); // text din URL, de exemplu "3"
+  const navigate = useNavigate();
   const [interventie, setInterventie] = useState(null);
+  const [categorii, setCategorii] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [editare, setEditare] = useState(false);
 
-  // Se reîncarcă dacă se schimbă id-ul din adresă
+  // Se reîncarcă dacă se schimbă id-ul din adresă; elementul și categoriile vin în paralel
   useEffect(() => {
     let ignore = false;
 
-    fetchInterventie(id)
-      .then((data) => {
+    Promise.all([fetchInterventie(id), fetchCategorii()])
+      .then(([dateInterventie, dateCategorii]) => {
         if (!ignore) {
-          setInterventie(data);
+          setInterventie(dateInterventie);
+          setCategorii(dateCategorii);
           setError(null); // o eroare de la un id anterior nu mai este valabilă
         }
       })
@@ -44,6 +49,23 @@ export default function InterventieDetaliuPage() {
     };
   }, [id]);
 
+  // „Modifică” din CRUD: PATCH, apoi se afișează ce a întors serverul
+  async function handleSave(modificari) {
+    const actualizata = await updateInterventie(interventie.id, modificari);
+    setInterventie(actualizata);
+    setEditare(false);
+  }
+
+  async function handleDelete() {
+    if (!window.confirm(`Ștergi „${interventie.titlu}”?`)) return;
+    try {
+      await deleteInterventie(interventie.id);
+      navigate("/", { viewTransition: true }); // pagina elementului nu mai există
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   if (loading) {
     return (
       <div className={styles.detail}>
@@ -54,7 +76,7 @@ export default function InterventieDetaliuPage() {
     );
   }
 
-  if (error) {
+  if (error && !interventie) {
     return (
       <div className={styles.detail}>
         <Inapoi />
@@ -68,6 +90,30 @@ export default function InterventieDetaliuPage() {
     );
   }
 
+  if (editare) {
+    return (
+      <div className={styles.detail} data-testid="detail">
+        <Inapoi />
+        <section className={`panel ${styles.editPanel}`}>
+          <div className="panel-head">
+            <h2>Editează intervenția</h2>
+          </div>
+          <InterventieForm
+            categorii={categorii}
+            initial={interventie}
+            onSubmit={handleSave}
+            submitLabel="Salvează"
+            resetDupaSalvare={false}
+            arataStatus
+          />
+          <button type="button" className={styles.cancel} onClick={() => setEditare(false)}>
+            Renunță
+          </button>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <article className={styles.detail} data-testid="detail">
       <Inapoi />
@@ -75,7 +121,7 @@ export default function InterventieDetaliuPage() {
       <header className={styles.head}>
         <p className={styles.eyebrow}>
           INT-{String(interventie.id).padStart(3, "0")}
-          {interventie.categorie && ` · ${interventie.categorie}`}
+          {interventie.categorie_nume && ` · ${interventie.categorie_nume}`}
         </p>
         <h1
           className={interventie.rezolvata ? `${styles.title} ${styles.done}` : styles.title}
@@ -98,7 +144,7 @@ export default function InterventieDetaliuPage() {
       <dl className={styles.fields}>
         <div>
           <dt>Categorie</dt>
-          <dd>{interventie.categorie ?? "—"}</dd>
+          <dd>{interventie.categorie_nume ?? "Fără categorie"}</dd>
         </div>
         <div>
           <dt>Prioritate</dt>
@@ -109,10 +155,25 @@ export default function InterventieDetaliuPage() {
           <dd>{interventie.rezolvata ? "Rezolvată" : "În lucru"}</dd>
         </div>
         <div>
-          <dt>ID</dt>
-          <dd>{interventie.id}</dd>
+          <dt>Creată la</dt>
+          <dd>{new Date(interventie.created_at).toLocaleString("ro-RO")}</dd>
         </div>
       </dl>
+
+      {error && (
+        <p className="error" role="alert" data-testid="error">
+          {error}
+        </p>
+      )}
+
+      <div className={styles.actions}>
+        <button className="btn" onClick={() => setEditare(true)} data-testid="detail-edit">
+          Editează
+        </button>
+        <button className="btn-danger" onClick={handleDelete} data-testid="detail-delete">
+          Șterge intervenția
+        </button>
+      </div>
     </article>
   );
 }

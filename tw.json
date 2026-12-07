@@ -2,5 +2,6 @@
   "resource": "interventii",
   "title": "titlu",
   "done": "rezolvata",
-  "sample": { "prioritate": "mare" }
+  "sample": { "prioritate": "mare", "categorie_id": 1 },
+  "categories": "categorii"
 }

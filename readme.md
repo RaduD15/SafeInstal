@@ -7,7 +7,7 @@ A web application that efficiently manages plumbing and heating problems and int
 | title | text | required, max 100 chars |
 | resolved | boolean | toggled from the list, default false |
 | priority | fixed values | mica (low), medie (medium), mare (high) |
-| category | relation | Plumbing, Heating, Maintenance (plain text for now, shown on the detail page) |
+| category | relation | `categorii` table (foreign key, optional): Instalații sanitare, Instalații termice, Întreținere |
 | description | text | optional, shown only on the detail page |
 | user | relation | the owner of the item (from week 11) |
 
@@ -32,16 +32,24 @@ Details per stage:
 - Stage 7: Used AI to add the shared `request` function and the POST/PATCH/DELETE calls in `api.js`, write the controlled and validated `InterventieForm`, move toggle and delete to the server, and add `tw.json` and the `data-testid` attributes for the automated check. See the `ai-log/` folder.
 - Stage 8: Used AI to set up React Router (layout, list, detail, about and 404 pages), split the global stylesheet into CSS Modules next to each component, and check the routes in a built version of the app. See the `ai-log/` folder.
 - Stage 9: Used AI to write the Express backend (router, server side validation, CORS, central error handling), remove json-server from the frontend, and test every route with curl and an automated `node --test` suite. See the `ai-log/` folder.
-
+- Stage 10: Used AI to write the MariaDB schema and Docker Compose setup, move the routes to parameterized SQL with a JOIN, make the form reusable for editing on the detail page, and test persistence, SQL injection and the full CRUD from a headless browser. See the `ai-log/` folder.
 
 ## How to run
-Two terminals, the API first:
+Needs Docker Desktop (running) and Node.js. First the database, from the
+repository root:
+```
+cp .env.example .env                  # then change the passwords
+cp backend/.env.example backend/.env  # same DB_* values as in .env
+docker compose up -d                  # MariaDB on port 3306, filled from database/schema.sql
+```
+Then two terminals, the API first:
 ```
 cd backend && npm install && npm run dev     # terminal 1, http://localhost:3001
 cd frontend && npm install && npm run dev    # terminal 2, http://localhost:5173
 ```
 Then open http://localhost:5173. The ports and the allowed origin can be
-changed with the variables in `backend/.env.example` and `frontend/.env.example`.
+changed with the variables in the `.env` files. If port 3306 is already taken
+(a local MySQL or MariaDB), set `DB_PORT=3307` in both `.env` files.
 
 The static mockup from stages 1 and 2 is kept in `mockup/` (open `mockup/index.html` in the browser).
 
@@ -123,6 +131,42 @@ Test the API without the interface (Git Bash), with the server running:
 
 Or run the automated tests: `cd backend && npm test`.
 
+## Stage 10: MariaDB and full CRUD
+MariaDB runs in Docker. Data lives in three tables, with foreign keys,
+parameterized queries and a JOIN that brings the category name with every
+intervention. Editing is done on the detail page.
+
+    cp .env.example .env
+    docker compose up -d
+
+- `users`, `categorii` and `interventii`; an intervention belongs to a user
+  (`ON DELETE CASCADE`) and may have a category (`ON DELETE SET NULL`);
+  `prioritate` is an `ENUM`, `rezolvata` a `BOOLEAN`
+- the backend connects through a connection pool, with the password in
+  `backend/.env`, as the `safeinstal` user (not root); it checks the
+  database with `SELECT 1` before it starts
+- every query uses `?` placeholders, so a title like
+  `x'); DROP TABLE interventii; --` is saved as plain text
+- `GET /categorii` returns the categories for the form; an unknown
+  `categorie_id` returns 400 "Categoria nu există"
+- the same form adds an intervention on the list page and edits it on the
+  detail page (title, priority, category, description, resolved); the detail
+  page can also delete it
+- until stage 11 every intervention belongs to the demo user (id 1)
+
+| Command | What it does |
+| --- | --- |
+| `docker compose up -d` | starts the database in the background |
+| `docker compose ps` | shows if it runs and is healthy |
+| `docker compose down` | stops it, keeps the data |
+| `docker compose down -v` | stops it and deletes the data; the next `up -d` runs `schema.sql` again |
+
+Check the data straight in the database (the password from `.env`):
+
+    docker compose exec db mariadb -u safeinstal -p safeinstal -t -e "SELECT i.id, i.titlu, i.rezolvata, c.nume AS categorie FROM interventii i LEFT JOIN categorii c ON c.id = i.categorie_id"
+
+The backend tests (`cd backend && npm test`) need the database running.
+
 ## Status
 - [x] Stage 1: static mockup
 - [x] Stage 2: data logic in JavaScript
@@ -133,7 +177,8 @@ Or run the automated tests: `cd backend && npm test`.
 - [x] Stage 7: form and validation
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
-- [ ] Stage 10: MariaDB and full CRUD
+- [x] Stage 10: MariaDB and full CRUD
+- [ ] Stage 11: authentication with JWT
 
 ## Stage 1 Checklist
 | ID | Requirement | Where (permalink) | How to check |
@@ -239,3 +284,16 @@ Or run the automated tests: `cd backend && npm test`.
 | S9-R5 | no CORS errors in the browser console | [app.js#L9](https://github.com/RaduD15/SafeInstal/blob/baea4f22de5f3038f3fdeee6f7f764b3e8684585/backend/src/app.js#L9) (cors) | open console |
 | S9-R6 | README Stage 9 section + AI log | [README.md](#stage-9-own-backend), [ai-log/etapa-09.md](ai-log/etapa-09.md) | read |
 | S9-R7 | commit "Stage 9" pushed | [commit baea4f2](https://github.com/RaduD15/SafeInstal/commit/baea4f22de5f3038f3fdeee6f7f764b3e8684585)| commit history |
+
+## Stage 10 Checklist
+| ID | Requirement | Where (permalink) | How to check |
+| --- | --- | --- | --- |
+| S10-R1 | three tables with primary and foreign keys | [database/schema.sql#L17-L44](database/schema.sql#L17-L44) | read |
+| S10-R2 | data survives server and container restart | [docker-compose.yml#L17-L21](docker-compose.yml#L17-L21) (volume) | restart, refresh |
+| S10-R3 | list shows the category name via JOIN | [routes/interventii.js#L11-L16](backend/src/routes/interventii.js#L11-L16) (SELECT_INTERVENTIE), [routes/categorii.js](backend/src/routes/categorii.js) | open the list |
+| S10-R4 | add, edit, toggle, delete from the UI | [InterventieDetaliuPage.jsx#L53-L67](frontend/src/pages/InterventieDetaliuPage.jsx#L53-L67), [InterventieForm.jsx](frontend/src/components/InterventieForm.jsx) | try each |
+| S10-R5 | no SQL built from client values | [routes/interventii.js](backend/src/routes/interventii.js) (all queries use ?) | search for ${ in queries |
+| S10-R6 | .env not on GitHub, app user is not root | [.gitignore](.gitignore), [backend/.env.example](backend/.env.example) | repo file list |
+| S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](docker-compose.yml) | run both |
+| S10-R8 | README Stage 10 section + AI log | [README.md](#stage-10-mariadb-and-full-crud), [ai-log/etapa-10.md](ai-log/etapa-10.md) | read |
+| S10-R9 | commit "Stage 10" pushed |[commit ]()  | commit history |

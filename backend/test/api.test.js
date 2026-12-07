@@ -1,11 +1,15 @@
-// Testează API-ul ca programul de verificare (tabelul 9.4): rulează cu `npm test`.
+// Testează API-ul ca programul de verificare (tabelele 9.4 și 10.5): rulează cu `npm test`.
+// Are nevoie de baza de date pornită (docker compose up -d) și de backend/.env.
 // app.js e separat de server.js, deci aplicația pornește aici pe un port liber, ales de sistem.
+import "dotenv/config";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import app from "../src/app.js";
+import { pool } from "../src/db.js";
 
 let server;
 let base;
+const create = []; // id-urile create de teste, șterse la final
 
 before(async () => {
   server = app.listen(0);
@@ -13,7 +17,11 @@ before(async () => {
   base = `http://localhost:${server.address().port}`;
 });
 
-after(() => server.close());
+after(async () => {
+  if (create.length) await pool.query("DELETE FROM interventii WHERE id IN (?)", [create]);
+  server.close();
+  await pool.end();
+});
 
 function cerere(path, method = "GET", body) {
   return fetch(`${base}${path}`, {
@@ -23,23 +31,35 @@ function cerere(path, method = "GET", body) {
   });
 }
 
-test("S9-R2: GET, POST, GET, PATCH, DELETE, apoi GET dă 404", async () => {
+async function adauga(body) {
+  const res = await cerere("/interventii", "POST", body);
+  const json = await res.json();
+  if (res.status === 201) create.push(json.id);
+  return { res, json };
+}
+
+test("S9-R2 / S10-R3: GET, POST, GET, PATCH, DELETE, apoi GET dă 404; categoria vine prin JOIN", async () => {
   let res = await cerere("/interventii");
   assert.equal(res.status, 200);
-  assert.ok(Array.isArray(await res.json()));
+  const lista = await res.json();
+  assert.ok(lista.some((i) => typeof i.categorie_nume === "string"));
+  assert.equal(typeof lista[0].rezolvata, "boolean");
 
-  res = await cerere("/interventii", "POST", { titlu: "Din test", rezolvata: false, prioritate: "mare" });
-  assert.equal(res.status, 201);
-  const creata = await res.json();
+  const { res: post, json: creata } = await adauga({ titlu: "Din test", rezolvata: false, prioritate: "mare", categorie_id: 1 });
+  assert.equal(post.status, 201);
   assert.equal(creata.titlu, "Din test");
-  assert.equal(typeof creata.id, "number");
+  assert.equal(creata.categorie_nume, "Instalații sanitare");
+  assert.equal(creata.rezolvata, false);
 
   res = await cerere(`/interventii/${creata.id}`);
   assert.equal(res.status, 200);
 
-  res = await cerere(`/interventii/${creata.id}`, "PATCH", { rezolvata: true });
+  res = await cerere(`/interventii/${creata.id}`, "PATCH", { rezolvata: true, categorie_id: null, titlu: "Editat" });
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).rezolvata, true);
+  const editata = await res.json();
+  assert.equal(editata.rezolvata, true);
+  assert.equal(editata.titlu, "Editat");
+  assert.equal(editata.categorie_nume, null);
 
   res = await cerere(`/interventii/${creata.id}`, "DELETE");
   assert.equal(res.status, 204);
@@ -50,14 +70,40 @@ test("S9-R2: GET, POST, GET, PATCH, DELETE, apoi GET dă 404", async () => {
 });
 
 test("S9-R3: date invalide dau 400 cu { error }", async () => {
-  for (const body of [{}, { titlu: "" }, { titlu: "x", prioritate: "urgenta" }, { titlu: "x", rezolvata: "da" }]) {
+  const invalide = [
+    {},
+    { titlu: "" },
+    { titlu: "x", prioritate: "urgenta" },
+    { titlu: "x", rezolvata: "da" },
+    { titlu: "x", categorie_id: "1" },
+    { titlu: "x", descriere: 5 },
+  ];
+  for (const body of invalide) {
     const res = await cerere("/interventii", "POST", body);
     assert.equal(res.status, 400, JSON.stringify(body));
     assert.equal(typeof (await res.json()).error, "string");
   }
+  assert.equal((await cerere("/interventii/1", "PATCH", { titlu: "   " })).status, 400);
+  assert.equal((await cerere("/interventii/1", "PATCH", { necunoscut: 1 })).status, 400);
+});
 
-  const res = await cerere("/interventii/1", "PATCH", { titlu: "   " });
+test("cheie străină: o categorie inexistentă dă 400, nu 500", async () => {
+  const { res, json } = await adauga({ titlu: "Lab", categorie_id: 99999 });
   assert.equal(res.status, 400);
+  assert.deepEqual(json, { error: "Categoria nu există" });
+});
+
+test("S10-R5: SQL injection se salvează ca text, iar id-ul cu SQL nu trece", async () => {
+  const titlu = `x'); DROP TABLE interventii; -- "ghilimele"; ok`;
+  const { res, json } = await adauga({ titlu });
+  assert.equal(res.status, 201);
+  assert.equal(json.titlu, titlu);
+
+  const citita = await (await cerere(`/interventii/${json.id}`)).json();
+  assert.equal(citita.titlu, titlu);
+  assert.equal((await cerere("/interventii")).status, 200); // tabela există în continuare
+
+  assert.notEqual((await cerere("/interventii/1%20OR%201=1")).status, 200);
 });
 
 test("id invalid dă 400, rută necunoscută dă 404, JSON stricat dă 400", async () => {
@@ -69,14 +115,21 @@ test("id invalid dă 400, rută necunoscută dă 404, JSON stricat dă 400", asy
   assert.equal(typeof (await res.json()).error, "string");
 });
 
-test("lista albă: câmpurile necunoscute și id-ul trimis de client sunt ignorate", async () => {
-  const res = await cerere("/interventii", "POST", { id: 999, titlu: "  Spații  ", admin: true });
-  const creata = await res.json();
-  assert.notEqual(creata.id, 999);
-  assert.equal(creata.titlu, "Spații");
-  assert.equal(creata.admin, undefined);
-  assert.equal(creata.prioritate, "medie");
-  assert.equal(creata.rezolvata, false);
+test("lista albă: id-ul, user_id și câmpurile necunoscute trimise de client sunt ignorate", async () => {
+  const { json } = await adauga({ id: 999999, user_id: 42, titlu: "  Spații  ", descriere: "  ", admin: true });
+  assert.notEqual(json.id, 999999);
+  assert.equal(json.titlu, "Spații");
+  assert.equal(json.descriere, null);
+  assert.equal(json.admin, undefined);
+  assert.equal(json.prioritate, "medie");
+  assert.equal(json.rezolvata, false);
+});
+
+test("S10-R3: GET /categorii întoarce categoriile din baza de date", async () => {
+  const res = await cerere("/categorii");
+  assert.equal(res.status, 200);
+  const nume = (await res.json()).map((c) => c.nume);
+  assert.ok(nume.includes("Instalații sanitare"));
 });
 
 test("S9-R5: CORS permite originea frontendului", async () => {

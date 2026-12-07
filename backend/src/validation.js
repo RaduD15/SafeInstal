@@ -1,21 +1,9 @@
 // Validare pe server: datele de la client nu sunt niciodată de încredere.
 // Valorile trebuie să fie identice cu PRIORITATI din frontend/src/constants.js
+// și cu ENUM-ul din database/schema.sql
 export const PRIORITATI = ["mica", "medie", "mare"];
 const TITLU_MAX = 100;
-const CATEGORIE_MAX = 50;
 const DESCRIERE_MAX = 500;
-
-// Câmp text opțional (categorie, descriere): dacă e trimis, trebuie să fie text, cu lungime limitată
-function textOptional(body, camp, max, erori, date) {
-  if (body[camp] === undefined) return;
-  if (typeof body[camp] !== "string") {
-    erori.push(`${camp} trebuie să fie text`);
-  } else if (body[camp].trim().length > max) {
-    erori.push(`${camp} are maximum ${max} de caractere`);
-  } else {
-    date[camp] = body[camp].trim();
-  }
-}
 
 // partial = true pentru PATCH (se verifică doar câmpurile trimise)
 export function valideazaInterventie(body, { partial = false } = {}) {
@@ -51,8 +39,27 @@ export function valideazaInterventie(body, { partial = false } = {}) {
     date.rezolvata = false;
   }
 
-  textOptional(body, "categorie", CATEGORIE_MAX, erori, date);
-  textOptional(body, "descriere", DESCRIERE_MAX, erori, date);
+  // null sau lipsă înseamnă fără categorie
+  if (!partial || body.categorie_id !== undefined) {
+    const c = body.categorie_id ?? null;
+    if (c !== null && (!Number.isInteger(c) || c <= 0)) {
+      erori.push("categorie_id trebuie să fie un id valid sau null");
+    } else {
+      date.categorie_id = c;
+    }
+  }
+
+  // descriere opțională; textul gol sau null înseamnă fără descriere
+  if (!partial || body.descriere !== undefined) {
+    const d = body.descriere ?? null;
+    if (d !== null && typeof d !== "string") {
+      erori.push("descriere trebuie să fie text");
+    } else if (d !== null && d.trim().length > DESCRIERE_MAX) {
+      erori.push(`descriere are maximum ${DESCRIERE_MAX} de caractere`);
+    } else {
+      date.descriere = d === null || d.trim() === "" ? null : d.trim();
+    }
+  }
 
   // Orice alt câmp trimis (id, user_id...) nu ajunge în `date`: listă albă
   return { erori, date };

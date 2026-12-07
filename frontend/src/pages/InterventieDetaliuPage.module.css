@@ -131,6 +131,46 @@
   text-align: right;
 }
 
+/* Etapa 10: butoanele de sub detalii, formularul de editare și butonul de anulare */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.editPanel {
+  max-width: 560px;
+}
+
+.cancel {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s var(--ease);
+}
+
+.cancel:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cancel:active {
+  transform: scale(0.97);
+}
+
+.detail > :global(.error) {
+  margin-top: 20px;
+}
+
 .errorTitle {
   margin: 0 0 16px;
   font-family: var(--font-display);

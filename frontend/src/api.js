@@ -38,3 +38,7 @@ export function updateInterventie(id, changes) {
 export function deleteInterventie(id) {
   return request(`/interventii/${id}`, { method: "DELETE" });
 }
+
+export function fetchCategorii() {
+  return request("/categorii");
+}
