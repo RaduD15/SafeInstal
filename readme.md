@@ -353,4 +353,4 @@ page could read it, so a real application would rather use an httpOnly cookie.
 | S11-R6 | user_id comes only from req.user.id | [routes/interventii.js](backend/src/routes/interventii.js) | search for DEMO_USER_ID, req.body.user_id |
 | S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L12-L26](frontend/src/auth/AuthContext.jsx#L12-L26), [Layout.jsx#L21](frontend/src/components/Layout.jsx#L21) | refresh, then Ieșire |
 | S11-R8 | README Stage 11 section + AI log | [README.md](#stage-11-authentication), [ai-log/etapa-11.md](ai-log/etapa-11.md) | read |
-| S11-R9 | commit "Stage 11" pushed | [commit ]() | commit history |
+| S11-R9 | commit "Stage 11" pushed | [commit e211168](https://github.com/RaduD15/SafeInstal/commit/e211168acbfe59047b63aaf4be0ba8c99bcb85d5) | commit history |
