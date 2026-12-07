@@ -296,4 +296,4 @@ The backend tests (`cd backend && npm test`) need the database running.
 | S10-R6 | .env not on GitHub, app user is not root | [.gitignore](.gitignore), [backend/.env.example](backend/.env.example) | repo file list |
 | S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](docker-compose.yml) | run both |
 | S10-R8 | README Stage 10 section + AI log | [README.md](#stage-10-mariadb-and-full-crud), [ai-log/etapa-10.md](ai-log/etapa-10.md) | read |
-| S10-R9 | commit "Stage 10" pushed |[commit ]()  | commit history |
+| S10-R9 | commit "Stage 10" pushed |[commit 17c3fc5] (https://github.com/RaduD15/SafeInstal/commit/17c3fc5a7b59e1fe0bba670814d678c7cc5abcaa)  | commit history |
