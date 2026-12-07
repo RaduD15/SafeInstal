@@ -49,15 +49,19 @@ INSERT INTO categorii (id, nume) VALUES
   (2, 'Instalații termice'),
   (3, 'Întreținere');
 
--- Etapa 10: utilizator demo; autentificarea vine în Etapa 11 (parola nu este folosită încă)
-INSERT INTO users (id, nume, email, parola_hash)
-VALUES (1, 'Utilizator Demo', 'demo@safeinstal.local', 'not-set-until-s11');
+-- Utilizatori demo, parola pentru amândoi: parola123 (hash bcrypt, cost 10)
+INSERT INTO users (id, nume, email, parola_hash) VALUES
+  (1, 'Ana Demo', 'ana@safeinstal.local',
+    '$2b$10$eCbVKzfdppgRfAw3zYonVOC0Tt6KCiGAU64kyz74kGgaSMFKpaoI.'),
+  (2, 'Bogdan Demo', 'bogdan@safeinstal.local',
+    '$2b$10$eCbVKzfdppgRfAw3zYonVOC0Tt6KCiGAU64kyz74kGgaSMFKpaoI.');
 
+-- Intervenții diferite pentru fiecare utilizator, ca separarea datelor să se vadă
 INSERT INTO interventii (user_id, categorie_id, titlu, descriere, rezolvata, prioritate) VALUES
   (1, 1, 'Scurgere țeavă baie principală', 'Clientul semnalează apă sub cadă; țeava de scurgere pare fisurată la îmbinare.', FALSE, 'mare'),
   (1, 3, 'Verificare anuală centrală termică', 'Revizie anuală obligatorie: curățare arzător, verificare presiune și etanșeitate.', TRUE, 'medie'),
   (1, 2, 'Înlocuire robinet calorifer', 'Robinetul termostatat din sufragerie nu mai închide complet.', FALSE, 'mica'),
   (1, 1, 'Desfundare scurgere chiuvetă bucătărie', 'Apa se scurge foarte greu; posibil depuneri de grăsime în sifon.', FALSE, 'medie'),
-  (1, 2, 'Aerisire calorifere dormitor', 'Caloriferele se încălzesc doar jos; aerisire și verificare presiune.', TRUE, 'mica'),
-  (1, 2, 'Fără apă caldă la centrală', 'Centrala pornește pe încălzire, dar nu livrează apă caldă menajeră.', FALSE, 'mare'),
-  (1, NULL, 'Programare vizită de evaluare', NULL, FALSE, 'medie');
+  (2, 2, 'Aerisire calorifere dormitor', 'Caloriferele se încălzesc doar jos; aerisire și verificare presiune.', TRUE, 'mica'),
+  (2, 2, 'Fără apă caldă la centrală', 'Centrala pornește pe încălzire, dar nu livrează apă caldă menajeră.', FALSE, 'mare'),
+  (2, NULL, 'Programare vizită de evaluare', NULL, FALSE, 'medie');

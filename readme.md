@@ -9,7 +9,7 @@ A web application that efficiently manages plumbing and heating problems and int
 | priority | fixed values | mica (low), medie (medium), mare (high) |
 | category | relation | `categorii` table (foreign key, optional): Instalații sanitare, Instalații termice, Întreținere |
 | description | text | optional, shown only on the detail page |
-| user | relation | the owner of the item (from week 11) |
+| user | relation | the owner of the item, always taken from the login token (stage 11) |
 
 Sample data used across all stages:
 1. Scurgere țeavă baie principală, active, mare
@@ -33,21 +33,27 @@ Details per stage:
 - Stage 8: Used AI to set up React Router (layout, list, detail, about and 404 pages), split the global stylesheet into CSS Modules next to each component, and check the routes in a built version of the app. See the `ai-log/` folder.
 - Stage 9: Used AI to write the Express backend (router, server side validation, CORS, central error handling), remove json-server from the frontend, and test every route with curl and an automated `node --test` suite. See the `ai-log/` folder.
 - Stage 10: Used AI to write the MariaDB schema and Docker Compose setup, move the routes to parameterized SQL with a JOIN, make the form reusable for editing on the detail page, and test persistence, SQL injection and the full CRUD from a headless browser. See the `ai-log/` folder.
+- Stage 11: Used AI to add register and login with bcrypt and JWT, protect the intervention routes with a middleware, take the user id only from the token, build the auth context, private routes and login/register pages, and test ownership with curl, `node --test` and a headless browser. See the `ai-log/` folder.
 
 ## How to run
 Needs Docker Desktop (running) and Node.js. First the database, from the
 repository root:
 ```
 cp .env.example .env                  # then change the passwords
-cp backend/.env.example backend/.env  # same DB_* values as in .env
+cp backend/.env.example backend/.env  # same DB_* values as in .env, plus a real JWT_SECRET
 docker compose up -d                  # MariaDB on port 3306, filled from database/schema.sql
 ```
+Generate the `JWT_SECRET` for `backend/.env` with
+`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`;
+the server refuses to start without one of at least 32 characters.
 Then two terminals, the API first:
 ```
 cd backend && npm install && npm run dev     # terminal 1, http://localhost:3001
 cd frontend && npm install && npm run dev    # terminal 2, http://localhost:5173
 ```
-Then open http://localhost:5173. The ports and the allowed origin can be
+Then open http://localhost:5173 and log in with a demo account
+(`ana@safeinstal.local` or `bogdan@safeinstal.local`, password `parola123`)
+or create a new one. The ports and the allowed origin can be
 changed with the variables in the `.env` files. If port 3306 is already taken
 (a local MySQL or MariaDB), set `DB_PORT=3307` in both `.env` files.
 
@@ -152,7 +158,8 @@ intervention. Editing is done on the detail page.
 - the same form adds an intervention on the list page and edits it on the
   detail page (title, priority, category, description, resolved); the detail
   page can also delete it
-- until stage 11 every intervention belongs to the demo user (id 1)
+- until stage 11 every intervention belonged to the demo user (id 1); stage 11
+  replaced it with the user from the login token
 
 | Command | What it does |
 | --- | --- |
@@ -167,6 +174,42 @@ Check the data straight in the database (the password from `.env`):
 
 The backend tests (`cd backend && npm test`) need the database running.
 
+## Stage 11: authentication
+Register and login with hashed passwords and JWT. Every intervention belongs
+to a user, and the user id always comes from the token, never from the
+request body. Demo accounts: ana@safeinstal.local and bogdan@safeinstal.local,
+password parola123 (Ana has 4 interventions, Bogdan 3).
+
+| Method | Route | Answer |
+| --- | --- | --- |
+| POST | `/auth/register` `{ nume, email, parola }` | 201 `{ token, user }`; 400 invalid data; 409 email already used |
+| POST | `/auth/login` `{ email, parola }` | 200 `{ token, user }`; 401 "Email sau parolă greșită" for both a wrong password and an unknown email |
+| GET | `/auth/me` | the current user, from the token |
+
+- passwords are stored only as bcrypt hashes (`$2b$10$...`), and the hash is
+  never sent back to the client
+- `/interventii` is behind the `requireAuth` middleware: no token or an
+  invalid one returns 401
+- every query filters by `req.user.id`; another user's intervention returns
+  404 on read, update and delete, the same as one that does not exist
+- the server refuses to start without a `JWT_SECRET` of at least 32 characters
+- the frontend keeps the token in `localStorage` and sends it automatically;
+  a 401 logs the user out. Private pages send visitors to `/login` and come
+  back to the requested page after login; a reload keeps the session
+  (checked with `/auth/me`)
+
+Ownership checked with curl (Git Bash), with the server running:
+
+    TOKEN=$(curl -s -X POST localhost:3001/auth/login -H "Content-Type: application/json" \
+      -d '{"email":"ana@safeinstal.local","parola":"parola123"}' \
+      | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+    curl -s -w ' -> %{http_code}\n' localhost:3001/interventii                                    # 401
+    curl -s -w ' -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/interventii   # Ana's 4
+    curl -s -w ' -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/interventii/5 # Bogdan's: 404
+
+The token is kept in `localStorage` for simplicity: any script running in the
+page could read it, so a real application would rather use an httpOnly cookie.
+
 ## Status
 - [x] Stage 1: static mockup
 - [x] Stage 2: data logic in JavaScript
@@ -178,7 +221,8 @@ The backend tests (`cd backend && npm test`) need the database running.
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
 - [x] Stage 10: MariaDB and full CRUD
-- [ ] Stage 11: authentication with JWT
+- [x] Stage 11: authentication with JWT
+- [ ] Stage 12: Docker Compose
 
 ## Stage 1 Checklist
 | ID | Requirement | Where (permalink) | How to check |
@@ -297,3 +341,16 @@ The backend tests (`cd backend && npm test`) need the database running.
 | S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](docker-compose.yml) | run both |
 | S10-R8 | README Stage 10 section + AI log | [README.md](#stage-10-mariadb-and-full-crud), [ai-log/etapa-10.md](ai-log/etapa-10.md) | read |
 | S10-R9 | commit "Stage 10" pushed |[commit 17c3fc5](https://github.com/RaduD15/SafeInstal/commit/17c3fc5a7b59e1fe0bba670814d678c7cc5abcaa)  | commit history |
+
+## Stage 11 Checklist
+| ID | Requirement | Where (permalink) | How to check |
+| --- | --- | --- | --- |
+| S11-R1 | register creates an account; password stored only as a bcrypt hash | [routes/auth.js#L29-L61](backend/src/routes/auth.js#L29-L61) | SELECT parola_hash FROM users |
+| S11-R2 | wrong login returns 401 with a message that does not say what was wrong | [routes/auth.js#L64-L78](backend/src/routes/auth.js#L64-L78) | wrong password, unknown email |
+| S11-R3 | protected route returns 401 without token | [app.js#L23](backend/src/app.js#L23), [middleware/auth.js](backend/src/middleware/auth.js) | curl without header |
+| S11-R4 | two users see different lists | [routes/interventii.js](backend/src/routes/interventii.js) (req.user.id) | log in as Ana, then Bogdan |
+| S11-R5 | another user's item gives 404 on read, update and delete | [routes/interventii.js#L32-L44](backend/src/routes/interventii.js#L32-L44) (loadInterventie) | curl with Ana's token on Bogdan's id |
+| S11-R6 | user_id comes only from req.user.id | [routes/interventii.js](backend/src/routes/interventii.js) | search for DEMO_USER_ID, req.body.user_id |
+| S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L12-L26](frontend/src/auth/AuthContext.jsx#L12-L26), [Layout.jsx#L21](frontend/src/components/Layout.jsx#L21) | refresh, then Ieșire |
+| S11-R8 | README Stage 11 section + AI log | [README.md](#stage-11-authentication), [ai-log/etapa-11.md](ai-log/etapa-11.md) | read |
+| S11-R9 | commit "Stage 11" pushed | [commit ]() | commit history |

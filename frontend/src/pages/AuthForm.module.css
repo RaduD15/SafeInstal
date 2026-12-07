@@ -1,0 +1,114 @@
+/* Stilurile comune paginilor de autentificare și de cont nou */
+.wrap {
+  max-width: 420px;
+  margin: 16px auto 0;
+  text-align: center;
+}
+
+.wrap > * {
+  animation: rise 0.8s var(--ease) backwards;
+}
+
+.wrap > :nth-child(2) { animation-delay: 0.06s; }
+.wrap > :nth-child(3) { animation-delay: 0.12s; }
+.wrap > :nth-child(n + 4) { animation-delay: 0.18s; }
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: var(--heat);
+  font-weight: 600;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 5vw + 1rem, 3.4rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+.lead {
+  margin: 12px 0 28px;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.card {
+  text-align: left;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.form input {
+  width: 100%;
+  padding: 13px 16px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.25s var(--ease);
+}
+
+.form input::placeholder {
+  color: var(--subtle);
+}
+
+.form input:focus {
+  outline: none;
+  background: var(--card);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.form :global(.error) {
+  margin: 0;
+}
+
+.form :global(.btn) {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.alt {
+  margin: 24px 0 8px;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.demo {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.demo:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px); }
+}

@@ -91,6 +91,51 @@
   view-transition-name: nav-pill;
 }
 
+/* Etapa 11: utilizatorul autentificat și butonul de ieșire */
+.account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gradient);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.logout {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.logout:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
 .themeToggle {
   display: grid;
   place-items: center;
@@ -144,10 +189,29 @@
   gap: 12px;
 }
 
+@media (max-width: 760px) {
+  .userName {
+    display: none;
+  }
+}
+
 @media (max-width: 560px) {
   .brand {
     font-size: 0;
     gap: 0;
+  }
+
+  .inner {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .actions {
+    gap: 6px;
+  }
+
+  .link {
+    padding: 5px 10px;
   }
 
   .main {

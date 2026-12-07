@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.jsx";
 import styles from "./Layout.module.css";
 
 function temaInitiala() {
@@ -14,6 +15,13 @@ function navClass({ isActive }) {
 // Antetul, navigația și subsolul, comune tuturor paginilor
 export default function Layout() {
   const [tema, setTema] = useState(temaInitiala);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logout();
+    navigate("/login", { viewTransition: true });
+  }
 
   function handleTema() {
     const noua = tema === "dark" ? "light" : "dark";
@@ -40,13 +48,38 @@ export default function Layout() {
           </Link>
           <div className={styles.actions}>
             <nav className={styles.nav} data-testid="nav">
-              <NavLink to="/" end viewTransition className={navClass}>
-                Intervenții
-              </NavLink>
+              {user && (
+                <NavLink to="/" end viewTransition className={navClass}>
+                  Intervenții
+                </NavLink>
+              )}
               <NavLink to="/despre" viewTransition className={navClass}>
                 Despre
               </NavLink>
+              {!user && (
+                <>
+                  <NavLink to="/login" viewTransition className={navClass}>
+                    Autentificare
+                  </NavLink>
+                  <NavLink to="/register" viewTransition className={navClass}>
+                    Cont nou
+                  </NavLink>
+                </>
+              )}
             </nav>
+            {user && (
+              <div className={styles.account}>
+                <span className={styles.user} title={user.email}>
+                  <span className={styles.avatar} aria-hidden="true">
+                    {user.nume.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className={styles.userName}>{user.nume}</span>
+                </span>
+                <button className={styles.logout} onClick={handleLogout} data-testid="logout">
+                  Ieșire
+                </button>
+              </div>
+            )}
             <button
               className={styles.themeToggle}
               onClick={handleTema}

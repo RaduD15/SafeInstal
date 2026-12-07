@@ -4,8 +4,8 @@ import { parseId, valideazaInterventie } from "../validation.js";
 
 const router = Router();
 
-// Etapa 10: utilizator demo fix. În Etapa 11 este înlocuit cu id-ul din token.
-const DEMO_USER_ID = 1;
+// Regula de proprietate: fiecare interogare filtrează după req.user.id,
+// adică după id-ul din token, niciodată după un user_id trimis de client.
 
 // JOIN cu categorii, ca răspunsul să conțină și numele categoriei
 const SELECT_INTERVENTIE = `
@@ -35,7 +35,7 @@ async function loadInterventie(req, res) {
     res.status(400).json({ error: "Id invalid" });
     return null;
   }
-  const interventie = await getInterventie(id, DEMO_USER_ID);
+  const interventie = await getInterventie(id, req.user.id);
   if (!interventie) {
     res.status(404).json({ error: "Intervenția nu există" });
     return null;
@@ -47,7 +47,7 @@ async function loadInterventie(req, res) {
 router.get("/", async (req, res) => {
   const [rows] = await pool.query(
     `${SELECT_INTERVENTIE} WHERE i.user_id = ? ORDER BY i.rezolvata ASC, i.created_at DESC, i.id DESC`,
-    [DEMO_USER_ID]
+    [req.user.id]
   );
   res.json(rows.map(mapInterventie));
 });
@@ -68,9 +68,9 @@ router.post("/", async (req, res) => {
   const [result] = await pool.query(
     `INSERT INTO interventii (user_id, categorie_id, titlu, descriere, rezolvata, prioritate)
      VALUES (?, ?, ?, ?, ?, ?)`,
-    [DEMO_USER_ID, date.categorie_id, date.titlu, date.descriere, date.rezolvata, date.prioritate]
+    [req.user.id, date.categorie_id, date.titlu, date.descriere, date.rezolvata, date.prioritate]
   );
-  res.status(201).json(await getInterventie(result.insertId, DEMO_USER_ID));
+  res.status(201).json(await getInterventie(result.insertId, req.user.id));
 });
 
 // PATCH /interventii/:id (modificare parțială)
@@ -92,9 +92,9 @@ router.patch("/:id", async (req, res) => {
   const set = coloane.map((col) => `${col} = ?`).join(", ");
   await pool.query(
     `UPDATE interventii SET ${set} WHERE id = ? AND user_id = ?`,
-    [...coloane.map((col) => date[col]), interventie.id, DEMO_USER_ID]
+    [...coloane.map((col) => date[col]), interventie.id, req.user.id]
   );
-  res.json(await getInterventie(interventie.id, DEMO_USER_ID));
+  res.json(await getInterventie(interventie.id, req.user.id));
 });
 
 // DELETE /interventii/:id
@@ -103,7 +103,7 @@ router.delete("/:id", async (req, res) => {
   if (!interventie) return;
   await pool.query("DELETE FROM interventii WHERE id = ? AND user_id = ?", [
     interventie.id,
-    DEMO_USER_ID,
+    req.user.id,
   ]);
   res.status(204).end();
 });
