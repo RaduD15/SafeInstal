@@ -402,4 +402,4 @@ App: http://localhost:8080 · API: http://localhost:3001
 | S12-R5 | .env.example in the repo, .env not | [.env.example](.env.example), [.gitignore#L2](.gitignore#L2) | repo file list |
 | S12-R6 | package-lock.json committed for both projects | [backend/package-lock.json](backend/package-lock.json), [frontend/package-lock.json](frontend/package-lock.json) | repo file list |
 | S12-R7 | README Stage 12 section + AI log | [README.md](#stage-12-docker-compose), [ai-log/etapa-12.md](ai-log/etapa-12.md) | read |
-| S12-R8 | commit "Stage 12" pushed | [commit HASH](https://github.com/RaduD15/SafeInstal/commit/HASH) | commit history |
+| S12-R8 | commit "Stage 12" pushed | [commit 25e476b](https://github.com/RaduD15/SafeInstal/commit/25e476b8bf732afa471f738695b84ef884b40e6a) | commit history |
