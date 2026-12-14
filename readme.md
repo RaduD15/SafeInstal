@@ -34,28 +34,31 @@ Details per stage:
 - Stage 9: Used AI to write the Express backend (router, server side validation, CORS, central error handling), remove json-server from the frontend, and test every route with curl and an automated `node --test` suite. See the `ai-log/` folder.
 - Stage 10: Used AI to write the MariaDB schema and Docker Compose setup, move the routes to parameterized SQL with a JOIN, make the form reusable for editing on the detail page, and test persistence, SQL injection and the full CRUD from a headless browser. See the `ai-log/` folder.
 - Stage 11: Used AI to add register and login with bcrypt and JWT, protect the intervention routes with a middleware, take the user id only from the token, build the auth context, private routes and login/register pages, and test ownership with curl, `node --test` and a headless browser. See the `ai-log/` folder.
+- Stage 12: Used AI to write the Dockerfiles (backend, and a two-step frontend build served by nginx), the nginx rule for React Router, the three-service `docker-compose.yml`, and the retry on the database connection, then test a clean start, the detail page refresh and persistence after `down`/`up`. See the `ai-log/` folder.
 
 ## How to run
-Needs Docker Desktop (running) and Node.js. First the database, from the
-repository root:
+Needs only Docker Desktop (running). From the repository root:
 ```
-cp .env.example .env                  # then change the passwords
-cp backend/.env.example backend/.env  # same DB_* values as in .env, plus a real JWT_SECRET
-docker compose up -d                  # MariaDB on port 3306, filled from database/schema.sql
+cp .env.example .env      # then change the passwords and JWT_SECRET
+docker compose up --build
 ```
-Generate the `JWT_SECRET` for `backend/.env` with
+Then open http://localhost:8080 and log in with a demo account
+(`ana@safeinstal.local` or `bogdan@safeinstal.local`, password `parola123`)
+or create a new one. The API answers on http://localhost:3001. Generate the
+`JWT_SECRET` with
 `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`;
-the server refuses to start without one of at least 32 characters.
-Then two terminals, the API first:
+the value in `.env.example` works, but it is public. If port 8080 or 3001 is
+taken, change `FRONTEND_PORT` or `BACKEND_PORT` in `.env`.
+
+For development with instant reload, run the database in Docker and the two
+apps with Node: add `ports: ["3306:3306"]` to the `db` service, copy
+`backend/.env.example` to `backend/.env` (same `DB_*` values, plus the
+`JWT_SECRET`), then:
 ```
+docker compose up -d db
 cd backend && npm install && npm run dev     # terminal 1, http://localhost:3001
 cd frontend && npm install && npm run dev    # terminal 2, http://localhost:5173
 ```
-Then open http://localhost:5173 and log in with a demo account
-(`ana@safeinstal.local` or `bogdan@safeinstal.local`, password `parola123`)
-or create a new one. The ports and the allowed origin can be
-changed with the variables in the `.env` files. If port 3306 is already taken
-(a local MySQL or MariaDB), set `DB_PORT=3307` in both `.env` files.
 
 The static mockup from stages 1 and 2 is kept in `mockup/` (open `mockup/index.html` in the browser).
 
@@ -172,7 +175,7 @@ Check the data straight in the database (the password from `.env`):
 
     docker compose exec db mariadb -u safeinstal -p safeinstal -t -e "SELECT i.id, i.titlu, i.rezolvata, c.nume AS categorie FROM interventii i LEFT JOIN categorii c ON c.id = i.categorie_id"
 
-The backend tests (`cd backend && npm test`) need the database running.
+The backend tests (`cd backend && npm test`) need the database running, with its port published (see How to run).
 
 ## Stage 11: authentication
 Register and login with hashed passwords and JWT. Every intervention belongs
@@ -210,6 +213,39 @@ Ownership checked with curl (Git Bash), with the server running:
 The token is kept in `localStorage` for simplicity: any script running in the
 page could read it, so a real application would rather use an httpOnly cookie.
 
+## Stage 12: Docker Compose
+The whole app runs with one command: nginx serves the built frontend,
+Node runs the API, MariaDB keeps the data.
+
+    cp .env.example .env
+    docker compose up --build
+
+App: http://localhost:8080 · API: http://localhost:3001
+
+- `backend/Dockerfile`: `node:22-alpine`, `npm ci --omit=dev`, runs as the
+  `node` user, not root
+- `frontend/Dockerfile`: two steps, Node builds the files, then only `dist`
+  is copied into an `nginx` image (no Node in the final image, about 75 MB)
+- `frontend/nginx.conf`: `try_files ... /index.html`, so a refresh on
+  `/interventii/1` shows the detail page instead of an nginx 404
+- `VITE_API_URL` is a build argument set to `http://localhost:3001`, because
+  the browser makes the requests, not the container; `CORS_ORIGIN` is
+  `http://localhost:8080`
+- inside the compose network the backend reaches the database as `db`; the
+  backend starts only after the database healthcheck passes, and still
+  retries the connection 10 times, 3 seconds apart
+- secrets are required with `${VAR:?message}`: without `JWT_SECRET` compose
+  refuses to start; the database port is no longer published outside
+
+| Command | What it does |
+| --- | --- |
+| `docker compose up --build` | builds the images and starts everything |
+| `docker compose up -d` | starts in the background, without rebuilding |
+| `docker compose ps` | shows the state of the three services |
+| `docker compose logs -f backend` | follows the backend output |
+| `docker compose down` | stops everything, keeps the data |
+| `docker compose down -v` | stops and deletes the database, so `schema.sql` runs again |
+
 ## Status
 - [x] Stage 1: static mockup
 - [x] Stage 2: data logic in JavaScript
@@ -222,7 +258,8 @@ page could read it, so a real application would rather use an httpOnly cookie.
 - [x] Stage 9: own backend with Express
 - [x] Stage 10: MariaDB and full CRUD
 - [x] Stage 11: authentication with JWT
-- [ ] Stage 12: Docker Compose
+- [x] Stage 12: Docker Compose
+- [ ] Stage 13: final presentation
 
 ## Stage 1 Checklist
 | ID | Requirement | Where (permalink) | How to check |
@@ -354,3 +391,15 @@ page could read it, so a real application would rather use an httpOnly cookie.
 | S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L12-L26](frontend/src/auth/AuthContext.jsx#L12-L26), [Layout.jsx#L21](frontend/src/components/Layout.jsx#L21) | refresh, then Ieșire |
 | S11-R8 | README Stage 11 section + AI log | [README.md](#stage-11-authentication), [ai-log/etapa-11.md](ai-log/etapa-11.md) | read |
 | S11-R9 | commit "Stage 11" pushed | [commit e211168](https://github.com/RaduD15/SafeInstal/commit/e211168acbfe59047b63aaf4be0ba8c99bcb85d5) | commit history |
+
+## Stage 12 Checklist
+| ID | Requirement | Where (permalink) | How to check |
+| --- | --- | --- | --- |
+| S12-R1 | on a clean clone, compose up --build starts all three services | [docker-compose.yml](docker-compose.yml), [backend/Dockerfile](backend/Dockerfile), [frontend/Dockerfile](frontend/Dockerfile) | clone, `cp .env.example .env`, `docker compose up --build` |
+| S12-R2 | app opens on 8080 and login works | [docker-compose.yml#L34](docker-compose.yml#L34) (CORS_ORIGIN), [docker-compose.yml#L53](docker-compose.yml#L53) (VITE_API_URL) | open localhost:8080, log in as Ana |
+| S12-R3 | refresh on a detail page is not a 404 | [frontend/nginx.conf#L9](frontend/nginx.conf#L9) (try_files) | refresh /interventii/1 |
+| S12-R4 | data survives compose down + up | [docker-compose.yml#L18](docker-compose.yml#L18), [docker-compose.yml#L62](docker-compose.yml#L62) (db_data) | add an item, down, up, check |
+| S12-R5 | .env.example in the repo, .env not | [.env.example](.env.example), [.gitignore#L2](.gitignore#L2) | repo file list |
+| S12-R6 | package-lock.json committed for both projects | [backend/package-lock.json](backend/package-lock.json), [frontend/package-lock.json](frontend/package-lock.json) | repo file list |
+| S12-R7 | README Stage 12 section + AI log | [README.md](#stage-12-docker-compose), [ai-log/etapa-12.md](ai-log/etapa-12.md) | read |
+| S12-R8 | commit "Stage 12" pushed | [commit HASH](https://github.com/RaduD15/SafeInstal/commit/HASH) | commit history |
